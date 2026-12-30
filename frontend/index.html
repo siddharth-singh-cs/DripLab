@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DripLab — Personal AI Wardrobe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- AUTH SCREEN (shown when signed out) -->
+  <div id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo-frame auth-logo-frame">
+          <img src="logo.png" alt="DripLab logo" class="brand-logo" />
+        </div>
+        <h1 class="auth-title">DripLab</h1>
+        <p class="brand-tagline">PERSONAL AI WARDROBE</p>
+      </div>
+
+      <div class="source-switch auth-switch" role="tablist" aria-label="Authentication mode">
+        <button type="button" class="source-btn active" id="auth-tab-login" role="tab" aria-selected="true">Sign In</button>
+        <button type="button" class="source-btn" id="auth-tab-register" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <div>
+          <label for="login-email" class="field-label-sm">Email Address</label>
+          <input type="email" id="login-email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div>
+          <label for="login-password" class="field-label-sm">Password</label>
+          <input type="password" id="login-password" class="text-input" placeholder="Enter your password" required autocomplete="current-password" />
+        </div>
+        <div id="login-error" class="inline-alert hidden" role="alert"></div>
+        <button type="submit" class="btn btn-dark btn-full" id="login-submit-btn">Sign In</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden">
+        <div>
+          <label for="reg-name" class="field-label-sm">Full Name</label>
+          <input type="text" id="reg-name" class="text-input" placeholder="e.g., Alex Sharma" required autocomplete="name" />
+        </div>
+        <div>
+          <label for="reg-email" class="field-label-sm">Email Address</label>
+          <input type="email" id="reg-email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div>
+          <label for="reg-password" class="field-label-sm">Password</label>
+          <input type="password" id="reg-password" class="text-input" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="reg-load-samples" />
+          <span>Start with 12 sample items (Tops, Bottoms, Shoes &amp; Accessories)</span>
+        </label>
+        <div id="register-error" class="inline-alert hidden" role="alert"></div>
+        <button type="submit" class="btn btn-accent btn-full" id="register-submit-btn">Create Private Closet</button>
+      </form>
+
+      <p class="auth-footnote">Your wardrobe and saved outfits are stored privately per account in SQLite.</p>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION (shown when signed in) -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Header -->
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#wardrobe" class="brand" id="brand-home" aria-label="DripLab home">
+          <div class="brand-logo-frame">
+            <img src="logo.png" alt="DripLab logo" class="brand-logo" />
+          </div>
+          <div class="brand-copy">
+            <span class="brand-name">DripLab</span>
+            <span class="brand-tagline">PERSONAL AI WARDROBE</span>
+          </div>
+        </a>
+
+        <nav class="tab-nav" role="tablist" aria-label="Primary views">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="wardrobe">
+            My Wardrobe
+            <span class="tab-count" id="nav-wardrobe-count">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="stylist">
+            AI Stylist
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="studio">
+            Outfit Studio
+          </button>
+        </nav>
+
+        <div class="header-user">
+          <div class="user-badge" id="user-badge">
+            <span class="user-avatar" id="user-avatar">U</span>
+            <span class="user-name" id="user-name">Account</span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: MY WARDROBE -->
+      <section id="view-wardrobe" class="view active" role="tabpanel">
+        <div class="section-intro">
+          <div>
+            <h1 class="page-title">My Wardrobe</h1>
+            <p class="page-subtitle">Your private closet across tops, bottoms, shoes, and accessories.</p>
+          </div>
+          <div class="intro-actions">
+            <button type="button" class="btn btn-outline" id="load-samples-btn">Load Sample Wardrobe</button>
+            <button type="button" class="btn btn-dark" id="open-add-modal-btn">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              Add Item
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-group" role="group" aria-label="Filter by category">
+            <button type="button" class="filter-pill active" data-category="All">
+              All <span class="pill-count" id="count-all">0</span>
+            </button>
+            <button type="button" class="filter-pill" data-category="Top Wear">
+              Top Wear <span class="pill-count" id="count-top">0</span>
+            </button>
+            <button type="button" class="filter-pill" data-category="Bottom Wear">
+              Bottom Wear <span class="pill-count" id="count-bottom">0</span>
+            </button>
+            <button type="button" class="filter-pill" data-category="Shoes">
+              Shoes <span class="pill-count" id="count-shoes">0</span>
+            </button>
+            <button type="button" class="filter-pill" data-category="Accessories">
+              Accessories <span class="pill-count" id="count-accessories">0</span>
+            </button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.5" />
+              <path d="M10.7 10.7L13.6 13.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <input
+              type="search"
+              id="wardrobe-search"
+              class="search-input"
+              placeholder="Search name, color, or style..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div id="wardrobe-grid" class="wardrobe-grid" aria-live="polite"></div>
+
+        <div id="wardrobe-empty" class="empty-state hidden">
+          <p class="empty-title" id="empty-wardrobe-title">Your closet is empty.</p>
+          <p class="empty-text" id="empty-wardrobe-text">Upload your own pieces or load 12 curated starter garments to try DripLab immediately.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-dark" id="empty-add-btn">Add First Item</button>
+            <button type="button" class="btn btn-accent" id="empty-seed-btn">Load Sample Wardrobe</button>
+            <button type="button" class="btn btn-outline hidden" id="clear-filters-btn">Reset Filters</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: AI STYLIST -->
+      <section id="view-stylist" class="view" role="tabpanel">
+        <div class="section-intro">
+          <div>
+            <h1 class="page-title">AI Stylist</h1>
+            <p class="page-subtitle">Choose an occasion and one anchor piece. DripLab builds three complete 4-piece outfits.</p>
+          </div>
+          <span class="engine-badge" id="stylist-engine-badge">Rule-Based Engine</span>
+        </div>
+
+        <div id="gemini-config-notice" class="notice-banner hidden">
+          <span class="notice-dot"></span>
+          <span id="gemini-notice-text">Add <code>GEMINI_API_KEY</code> to <code>.env</code> to enable live Gemini AI styling. Currently using DripLab's occasion-aware rule scorer.</span>
+        </div>
+
+        <div class="panel stylist-controls">
+          <div class="stylist-row">
+            <div class="field-block occasion-block">
+              <label for="occasion-input" class="field-label">1. Occasion</label>
+              <input
+                type="text"
+                id="occasion-input"
+                class="text-input"
+                value="Smart Casual Office"
+                placeholder="e.g., Wedding reception, Job interview, Gym, College, Date night"
+              />
+              <div class="chip-row" id="occasion-chips">
+                <button type="button" class="quick-chip" data-occasion="Smart Casual Office">Office</button>
+                <button type="button" class="quick-chip" data-occasion="Wedding Reception">Wedding</button>
+                <button type="button" class="quick-chip" data-occasion="Job Interview">Interview</button>
+                <button type="button" class="quick-chip" data-occasion="Date Night Dinner">Date Night</button>
+                <button type="button" class="quick-chip" data-occasion="College Campus">College</button>
+                <button type="button" class="quick-chip" data-occasion="Weekend Brunch">Brunch</button>
+                <button type="button" class="quick-chip" data-occasion="Party Night Out">Party</button>
+                <button type="button" class="quick-chip" data-occasion="Gym Workout">Gym</button>
+                <button type="button" class="quick-chip" data-occasion="Airport Travel">Travel</button>
+              </div>
+            </div>
+
+            <div class="stylist-action-box">
+              <div class="anchor-summary">
+                <span class="anchor-summary-label">Selected Anchor</span>
+                <strong id="anchor-summary-name">None selected</strong>
+              </div>
+              <button type="button" class="btn btn-accent btn-lg" id="suggest-btn">
+                Suggest 3 Outfits
+              </button>
+            </div>
+          </div>
+
+          <div class="picker-header">
+            <span class="field-label">2. Choose One Anchor Item (any category)</span>
+            <div class="mini-filter-row" id="anchor-cat-filters">
+              <button type="button" class="mini-cat-pill active" data-anchor-cat="All">All</button>
+              <button type="button" class="mini-cat-pill" data-anchor-cat="Top Wear">Tops</button>
+              <button type="button" class="mini-cat-pill" data-anchor-cat="Bottom Wear">Bottoms</button>
+              <button type="button" class="mini-cat-pill" data-anchor-cat="Shoes">Shoes</button>
+              <button type="button" class="mini-cat-pill" data-anchor-cat="Accessories">Accessories</button>
+            </div>
+          </div>
+          <div id="anchor-picker-grid" class="anchor-picker-grid"></div>
+        </div>
+
+        <div id="stylist-results-wrap" class="stylist-results-wrap hidden">
+          <div class="results-header">
+            <div>
+              <h2 class="section-heading">Suggested Complete Outfits</h2>
+              <p class="muted-note" id="results-subtitle"></p>
+            </div>
+          </div>
+          <div id="stylist-results-grid" class="suggestions-grid"></div>
+        </div>
+
+        <div id="stylist-error" class="inline-alert hidden" role="alert"></div>
+      </section>
+
+      <!-- TAB 3: OUTFIT STUDIO -->
+      <section id="view-studio" class="view" role="tabpanel">
+        <div class="section-intro">
+          <div>
+            <h1 class="page-title">Outfit Studio</h1>
+            <p class="page-subtitle">Arrange complete 4-piece flat-lay lookbooks or prepare a realistic virtual try-on render.</p>
+          </div>
+          <div class="studio-view-toggle" role="tablist" aria-label="Studio mode">
+            <button type="button" class="mode-btn active" id="mode-lookbook-btn" role="tab" aria-selected="true">Editorial Flat-Lay</button>
+            <button type="button" class="mode-btn" id="mode-tryon-btn" role="tab" aria-selected="false">Virtual Try-On</button>
+          </div>
+        </div>
+
+        <div class="studio-layout">
+          <!-- Left: Category Picker Sidebar -->
+          <aside class="panel studio-picker-panel">
+            <div class="picker-tabs" id="studio-picker-tabs">
+              <button type="button" class="picker-tab active" data-studio-cat="Top Wear">Tops</button>
+              <button type="button" class="picker-tab" data-studio-cat="Bottom Wear">Bottoms</button>
+              <button type="button" class="picker-tab" data-studio-cat="Shoes">Shoes</button>
+              <button type="button" class="picker-tab" data-studio-cat="Accessories">Extras</button>
+            </div>
+            <div id="studio-picker-list" class="studio-picker-list"></div>
+          </aside>
+
+          <!-- Center/Right: Stage Card -->
+          <div class="studio-stage-col">
+            <div class="panel stage-card">
+              <div class="stage-toolbar">
+                <span class="stage-caption" id="stage-look-caption">Select pieces from the left panel to compose a look</span>
+                <span class="stage-piece-count" id="stage-piece-count">0 / 4 pieces</span>
+              </div>
+
+              <!-- View A: Editorial Lookbook / Flat-Lay Grid -->
+              <div id="studio-lookbook-view" class="flatlay-grid">
+                <div class="flatlay-slot slot-large" data-slot="Top Wear" id="slot-top"></div>
+                <div class="flatlay-slot slot-large" data-slot="Bottom Wear" id="slot-bottom"></div>
+                <div class="flatlay-slot slot-compact" data-slot="Shoes" id="slot-shoes"></div>
+                <div class="flatlay-slot slot-compact" data-slot="Accessories" id="slot-accessory"></div>
+              </div>
+
+              <!-- View B: Virtual Try-On View -->
+              <div id="studio-tryon-view" class="tryon-view hidden">
+                <div class="tryon-canvas" id="tryon-canvas">
+                  <div class="tryon-placeholder" id="tryon-placeholder">
+                    <div class="tryon-icon-ring">
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M12 3L14.5 8.5L20 9.2L16 13.1L17 18.7L12 16L7 18.7L8 13.1L4 9.2L9.5 8.5L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                      </svg>
+                    </div>
+                    <h3 class="tryon-heading">Realistic Virtual Try-On</h3>
+                    <p class="tryon-copy">
+                      Renders your selected Top, Bottom, Shoes, and Accessory onto a studio model via FASHN or Replicate.
+                    </p>
+                    <div id="tryon-selected-strip" class="tryon-selected-strip"></div>
+                    <button type="button" class="btn btn-accent btn-lg" id="generate-tryon-btn">
+                      Generate Realistic Try-On
+                    </button>
+                    <div id="tryon-status-box" class="tryon-status-box hidden"></div>
+                  </div>
+                  <img id="tryon-result-img" class="tryon-result-img hidden" alt="Virtual try-on render" />
+                </div>
+              </div>
+
+              <!-- Actions Bar -->
+              <div class="stage-actions">
+                <button type="button" class="btn btn-outline" id="clear-outfit-btn">Clear Outfit</button>
+                <button type="button" class="btn btn-outline" id="randomize-outfit-btn">Randomize Outfit</button>
+                <button type="button" class="btn btn-dark" id="save-look-btn">Save Look</button>
+              </div>
+
+              <!-- Save Look Drawer -->
+              <form id="save-look-form" class="save-look-drawer hidden">
+                <div class="save-drawer-grid">
+                  <div>
+                    <label for="save-occasion" class="field-label-sm">Occasion</label>
+                    <input type="text" id="save-occasion" class="text-input text-input-sm" placeholder="e.g., Office, Wedding" value="Everyday" />
+                  </div>
+                  <div>
+                    <label for="save-note" class="field-label-sm">Styling Note (optional)</label>
+                    <input type="text" id="save-note" class="text-input text-input-sm" placeholder="e.g., Tuck shirt cleanly, silver watch" />
+                  </div>
+                </div>
+                <div class="save-drawer-actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="cancel-save-btn">Cancel</button>
+                  <button type="submit" class="btn btn-accent btn-sm">Confirm Save</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved Looks Shelf -->
+        <div class="saved-looks-section">
+          <div class="results-header">
+            <div>
+              <h2 class="section-heading">Saved Looks</h2>
+              <p class="muted-note">Your private bookmarked 4-piece outfits.</p>
+            </div>
+            <span class="panel-count" id="saved-looks-count">0</span>
+          </div>
+          <div id="saved-looks-grid" class="saved-looks-grid"></div>
+          <div id="saved-looks-empty" class="empty-state compact">
+            <p class="empty-text">No saved looks yet. Compose at least two items above, then click <strong>Save Look</strong>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add Item Modal -->
+  <div id="add-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="add-modal-title" class="modal-title">Add Wardrobe Item</h2>
+          <p class="muted-note">Upload a photo or paste a direct image URL.</p>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-add-modal-btn" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-item-form" class="modal-form">
+        <div class="source-switch" role="group" aria-label="Image source">
+          <button type="button" class="source-btn active" data-source="upload">Upload Image</button>
+          <button type="button" class="source-btn" data-source="url">Paste URL</button>
+        </div>
+
+        <div id="source-upload-panel" class="source-panel">
+          <label class="upload-dropzone" id="upload-dropzone" for="item-file-input">
+            <input type="file" id="item-file-input" name="image_file" accept="image/*" hidden />
+            <img id="upload-preview-img" class="upload-preview hidden" alt="Preview" />
+            <div id="upload-placeholder" class="upload-placeholder">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4 16V18C4 19.1 4.9 20 6 20H18C19.1 20 20 19.1 20 18V16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+              <span>Click or drop PNG, JPG, or WEBP</span>
+              <small>Clean cutouts look sharpest in the Outfit Studio flat-lay</small>
+            </div>
+          </label>
+          <label class="checkbox-row bg-check-row">
+            <input type="checkbox" id="remove-bg-checkbox" />
+            <span>Remove background automatically <small id="rembg-status-hint" class="muted-inline"></small></span>
+          </label>
+        </div>
+
+        <div id="source-url-panel" class="source-panel hidden">
+          <label for="item-url-input" class="field-label-sm">Image URL</label>
+          <input type="url" id="item-url-input" name="image_url" class="text-input" placeholder="https://example.com/garment.png" />
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label for="item-name-input" class="field-label-sm">Item Name</label>
+            <input type="text" id="item-name-input" name="name" class="text-input" placeholder="e.g., Linen Camp Collar Shirt" required />
+          </div>
+          <div>
+            <label for="item-category-input" class="field-label-sm">Category</label>
+            <select id="item-category-input" name="category" class="text-input" required>
+              <option value="Top Wear">Top Wear</option>
+              <option value="Bottom Wear">Bottom Wear</option>
+              <option value="Shoes">Shoes</option>
+              <option value="Accessories">Accessories</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="item-color-input" class="field-label-sm">Color</label>
+          <input type="text" id="item-color-input" name="color" class="text-input" placeholder="e.g., White, Cobalt Blue, Sand, Black" required />
+          <div class="chip-row compact-chips" id="color-quick-chips">
+            <button type="button" class="quick-chip" data-color="White">White</button>
+            <button type="button" class="quick-chip" data-color="Black">Black</button>
+            <button type="button" class="quick-chip" data-color="Navy">Navy</button>
+            <button type="button" class="quick-chip" data-color="Cobalt Blue">Cobalt</button>
+            <button type="button" class="quick-chip" data-color="Sand">Sand</button>
+            <button type="button" class="quick-chip" data-color="Brown">Brown</button>
+            <button type="button" class="quick-chip" data-color="Silver">Silver</button>
+            <button type="button" class="quick-chip" data-color="Charcoal">Charcoal</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="item-styles-input" class="field-label-sm">Style &amp; Occasion Tags (comma-separated)</label>
+          <input type="text" id="item-styles-input" name="styles" class="text-input" placeholder="e.g., Formal, Wedding, Office, Minimal" />
+          <div class="chip-row compact-chips" id="style-quick-chips">
+            <button type="button" class="quick-chip" data-style="Casual">Casual</button>
+            <button type="button" class="quick-chip" data-style="Smart Casual">Smart Casual</button>
+            <button type="button" class="quick-chip" data-style="Minimal">Minimal</button>
+            <button type="button" class="quick-chip" data-style="Classic">Classic</button>
+            <button type="button" class="quick-chip" data-style="Office">Office</button>
+            <button type="button" class="quick-chip" data-style="Interview">Interview</button>
+            <button type="button" class="quick-chip" data-style="Formal">Formal</button>
+            <button type="button" class="quick-chip" data-style="Wedding">Wedding</button>
+            <button type="button" class="quick-chip" data-style="Date">Date</button>
+            <button type="button" class="quick-chip" data-style="Party">Party</button>
+            <button type="button" class="quick-chip" data-style="College">College</button>
+            <button type="button" class="quick-chip" data-style="Gym">Gym</button>
+            <button type="button" class="quick-chip" data-style="Travel">Travel</button>
+          </div>
+        </div>
+
+        <div id="add-form-error" class="inline-alert hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-add-modal-btn">Cancel</button>
+          <button type="submit" class="btn btn-dark" id="submit-item-btn">Save to Wardrobe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
